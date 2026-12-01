@@ -1,0 +1,20 @@
+{
+  "name": "Learnova UI Sprint 1",
+  "routes": [
+    "/",
+    "/login",
+    "/register",
+    "/onboarding",
+    "/dashboard",
+    "/discover",
+    "/my-learning",
+    "/ai-tutor",
+    "/roadmaps",
+    "/practice",
+    "/progress",
+    "/settings",
+    "/admin",
+    "/learn/[lessonId]"
+  ],
+  "status": "UI prototype with local mock data; API integration pending"
+}

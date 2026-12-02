@@ -1,0 +1,156 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  nodeVersion: '20.x'
+  imageRepository: 'learnova-ui'
+  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
+  tag: '$(Build.BuildId)'
+  NEXT_PUBLIC_API_BASE_URL: 'http://localhost:8000/api/v1'
+  # Configure these in Azure DevOps Variable Group "learnova-shared" or Pipeline Variables:
+  # - azureSubscription: Azure Resource Manager service connection name
+  # - acrServiceConnection: Docker Registry (ACR) service connection name
+  # - containerRegistry: e.g. learnovaacr.azurecr.io
+  # - azureResourceGroup: e.g. rg-learnova
+  # - stagingUiContainerAppName: e.g. learnova-ui-staging
+  # - prodUiContainerAppName: e.g. learnova-ui-prod
+  # - NEXT_PUBLIC_API_BASE_URL: e.g. https://learnova-api-prod.azurecontainerapps.io/api/v1
+
+stages:
+  - stage: CI
+    displayName: 'CI - Typecheck, Lint & Next Build'
+    jobs:
+      - job: ValidateWeb
+        displayName: 'Node 20 Typecheck, ESLint & Build'
+        steps:
+          - task: NodeTool@0
+            displayName: 'Use Node.js $(nodeVersion)'
+            inputs:
+              versionSpec: '$(nodeVersion)'
+
+          - task: Cache@2
+            displayName: 'Cache npm dependencies'
+            inputs:
+              key: 'npm | "$(Agent.OS)" | package-lock.json'
+              restoreKeys: |
+                npm | "$(Agent.OS)"
+              path: '$(Pipeline.Workspace)/.npm'
+
+          - script: |
+              npm ci --cache "$(Pipeline.Workspace)/.npm" --prefer-offline
+            displayName: 'Install npm packages'
+
+          - script: |
+              npm run typecheck
+              npm run lint
+            displayName: 'Run TypeScript and ESLint checks'
+
+          - script: |
+              npm run build
+            displayName: 'Verify Next.js production build'
+            env:
+              NEXT_PUBLIC_API_BASE_URL: $(NEXT_PUBLIC_API_BASE_URL)
+
+  - stage: BuildAndPush
+    displayName: 'Build & Push Docker Image to ACR'
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DockerBuildPush
+        displayName: 'Build and push learnova-ui image'
+        steps:
+          - task: Docker@2
+            displayName: 'Build Next.js standalone image'
+            inputs:
+              command: 'build'
+              repository: '$(imageRepository)'
+              dockerfile: '$(dockerfilePath)'
+              containerRegistry: '$(acrServiceConnection)'
+              arguments: '--build-arg NEXT_PUBLIC_API_BASE_URL=$(NEXT_PUBLIC_API_BASE_URL)'
+              tags: |
+                $(tag)
+                latest
+
+          - task: Docker@2
+            displayName: 'Push image to Azure Container Registry'
+            inputs:
+              command: 'push'
+              repository: '$(imageRepository)'
+              containerRegistry: '$(acrServiceConnection)'
+              tags: |
+                $(tag)
+                latest
+
+  - stage: DeployStaging
+    displayName: 'Deploy to Azure Staging'
+    dependsOn: BuildAndPush
+    condition: succeeded()
+    jobs:
+      - deployment: DeployUIStaging
+        displayName: 'Update Staging Container App'
+        environment: 'learnova-staging'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  displayName: 'Deploy UI image to Azure Container Apps (Staging)'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: 'bash'
+                    scriptLocation: 'inlineScript'
+                    inlineScript: |
+                      set -euo pipefail
+                      az containerapp update \
+                        --name "$(stagingUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --image "$(containerRegistry)/$(imageRepository):$(tag)"
+
+                      FQDN=$(az containerapp show \
+                        --name "$(stagingUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --query "properties.configuration.ingress.fqdn" -o tsv)
+
+                      curl -fsS --retry 6 --retry-delay 5 "https://${FQDN}" > /dev/null
+
+  - stage: DeployProduction
+    displayName: 'Deploy to Azure Production'
+    dependsOn: DeployStaging
+    condition: succeeded()
+    jobs:
+      - deployment: DeployUIProd
+        displayName: 'Update Production Container App'
+        environment: 'learnova-production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  displayName: 'Deploy UI image to Azure Container Apps (Production)'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: 'bash'
+                    scriptLocation: 'inlineScript'
+                    inlineScript: |
+                      set -euo pipefail
+                      az containerapp update \
+                        --name "$(prodUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --image "$(containerRegistry)/$(imageRepository):$(tag)"
+
+                      FQDN=$(az containerapp show \
+                        --name "$(prodUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --query "properties.configuration.ingress.fqdn" -o tsv)
+
+                      curl -fsS --retry 6 --retry-delay 5 "https://${FQDN}" > /dev/null

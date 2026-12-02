@@ -1,0 +1,87 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  nodeVersion: '20.x'
+  imageRepository: 'learnova-ui'
+  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
+  tag: '$(Build.BuildId)'
+  NEXT_PUBLIC_API_BASE_URL: 'http://localhost:8000/api/v1'
+  # Configure in Azure DevOps Variable Group "learnova-shared":
+  # - acrServiceConnection: Docker Registry (ACR / Docker Hub) service connection name
+  # - NEXT_PUBLIC_API_BASE_URL: deployed API base URL (e.g. https://learnova-api-prod.../api/v1)
+
+stages:
+  - stage: CI
+    displayName: 'CI - Typecheck, ESLint & Next Build'
+    jobs:
+      - job: ValidateWeb
+        displayName: 'Node 20 Typecheck, ESLint & Build'
+        steps:
+          - task: NodeTool@0
+            displayName: 'Use Node.js $(nodeVersion)'
+            inputs:
+              versionSpec: '$(nodeVersion)'
+
+          - task: Cache@2
+            displayName: 'Cache npm dependencies'
+            inputs:
+              key: 'npm | "$(Agent.OS)" | package-lock.json'
+              restoreKeys: |
+                npm | "$(Agent.OS)"
+              path: '$(Pipeline.Workspace)/.npm'
+
+          - script: |
+              npm ci --cache "$(Pipeline.Workspace)/.npm" --prefer-offline
+            displayName: 'Install npm packages'
+
+          - script: |
+              npm run typecheck
+              npm run lint
+            displayName: 'Run TypeScript and ESLint checks'
+
+          - script: |
+              npm run build
+            displayName: 'Verify Next.js production build'
+            env:
+              NEXT_PUBLIC_API_BASE_URL: $(NEXT_PUBLIC_API_BASE_URL)
+
+  - stage: BuildAndPushImage
+    displayName: 'Build & Push Docker Image to Registry'
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DockerBuildPush
+        displayName: 'Build and push learnova-ui image'
+        steps:
+          - task: Docker@2
+            displayName: 'Build Next.js standalone image'
+            inputs:
+              command: 'build'
+              repository: '$(imageRepository)'
+              dockerfile: '$(dockerfilePath)'
+              containerRegistry: '$(acrServiceConnection)'
+              arguments: '--build-arg NEXT_PUBLIC_API_BASE_URL=$(NEXT_PUBLIC_API_BASE_URL)'
+              tags: |
+                $(tag)
+                latest
+
+          - task: Docker@2
+            displayName: 'Push image to Docker Registry'
+            inputs:
+              command: 'push'
+              repository: '$(imageRepository)'
+              containerRegistry: '$(acrServiceConnection)'
+              tags: |
+                $(tag)
+                latest

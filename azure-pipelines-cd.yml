@@ -1,0 +1,136 @@
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: ciPipeline
+      # Must match the exact name of the CI pipeline created from azure-pipelines-ci.yml in Azure DevOps
+      source: 'Learnova-UI-CI'
+      trigger:
+        branches:
+          include:
+            - main
+
+parameters:
+  - name: imageTag
+    displayName: 'Docker image tag (use "auto" to deploy the triggering CI BuildId)'
+    type: string
+    default: 'auto'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  imageRepository: 'learnova-ui'
+  # Configure in Azure DevOps Variable Group "learnova-shared":
+  # - azureSubscription: Azure Resource Manager service connection name
+  # - acrServiceConnection: Docker Registry (ACR / Docker Hub) service connection name
+  # - containerRegistry: e.g. learnovaacr.azurecr.io
+  # - azureResourceGroup: e.g. rg-learnova
+  # - devUiContainerAppName: e.g. learnova-ui-dev
+  # - prodUiContainerAppName: e.g. learnova-ui-prod
+
+stages:
+  - stage: DeployDev
+    displayName: 'CD - Deploy to Dev Environment'
+    jobs:
+      - deployment: DeployUIDev
+        displayName: 'Pull from Registry & Deploy UI (Dev)'
+        environment: 'learnova-dev'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: Docker@2
+                  displayName: 'Login to Docker Registry'
+                  inputs:
+                    command: 'login'
+                    containerRegistry: '$(acrServiceConnection)'
+
+                - bash: |
+                    set -euo pipefail
+                    if [ "${{ parameters.imageTag }}" != "auto" ]; then
+                      DEPLOY_TAG="${{ parameters.imageTag }}"
+                    elif [ -n "$(resources.pipeline.ciPipeline.runID)" ]; then
+                      DEPLOY_TAG="$(resources.pipeline.ciPipeline.runID)"
+                    else
+                      DEPLOY_TAG="latest"
+                    fi
+                    IMAGE="$(containerRegistry)/$(imageRepository):${DEPLOY_TAG}"
+                    echo "Pulling image from registry: ${IMAGE}"
+                    docker pull "${IMAGE}"
+                    echo "##vso[task.setvariable variable=deployImage]${IMAGE}"
+                  displayName: 'Pull Docker image from registry'
+
+                - task: AzureCLI@2
+                  displayName: 'Deploy UI image to Dev (Azure Container Apps)'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: 'bash'
+                    scriptLocation: 'inlineScript'
+                    inlineScript: |
+                      set -euo pipefail
+                      az containerapp update \
+                        --name "$(devUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --image "$(deployImage)"
+
+                      FQDN=$(az containerapp show \
+                        --name "$(devUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --query "properties.configuration.ingress.fqdn" -o tsv)
+
+                      curl -fsS --retry 6 --retry-delay 5 "https://${FQDN}" > /dev/null
+
+  - stage: DeployProd
+    displayName: 'CD - Deploy to Prod Environment'
+    dependsOn: DeployDev
+    condition: succeeded()
+    jobs:
+      - deployment: DeployUIProd
+        displayName: 'Pull from Registry & Deploy UI (Prod)'
+        environment: 'learnova-prod'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: Docker@2
+                  displayName: 'Login to Docker Registry'
+                  inputs:
+                    command: 'login'
+                    containerRegistry: '$(acrServiceConnection)'
+
+                - bash: |
+                    set -euo pipefail
+                    if [ "${{ parameters.imageTag }}" != "auto" ]; then
+                      DEPLOY_TAG="${{ parameters.imageTag }}"
+                    elif [ -n "$(resources.pipeline.ciPipeline.runID)" ]; then
+                      DEPLOY_TAG="$(resources.pipeline.ciPipeline.runID)"
+                    else
+                      DEPLOY_TAG="latest"
+                    fi
+                    IMAGE="$(containerRegistry)/$(imageRepository):${DEPLOY_TAG}"
+                    echo "Pulling image from registry: ${IMAGE}"
+                    docker pull "${IMAGE}"
+                    echo "##vso[task.setvariable variable=deployImage]${IMAGE}"
+                  displayName: 'Pull Docker image from registry'
+
+                - task: AzureCLI@2
+                  displayName: 'Deploy UI image to Prod (Azure Container Apps)'
+                  inputs:
+                    azureSubscription: '$(azureSubscription)'
+                    scriptType: 'bash'
+                    scriptLocation: 'inlineScript'
+                    inlineScript: |
+                      set -euo pipefail
+                      az containerapp update \
+                        --name "$(prodUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --image "$(deployImage)"
+
+                      FQDN=$(az containerapp show \
+                        --name "$(prodUiContainerAppName)" \
+                        --resource-group "$(azureResourceGroup)" \
+                        --query "properties.configuration.ingress.fqdn" -o tsv)
+
+                      curl -fsS --retry 6 --retry-delay 5 "https://${FQDN}" > /dev/null

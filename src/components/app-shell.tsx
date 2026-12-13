@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BrainCircuit, LayoutDashboard, Compass, BookOpen, MessageCircle, Map, Dumbbell,
-  ChartNoAxesCombined, Settings, Menu, Bell, Search, ChevronDown, LogOut, ShieldCheck
+  ChartNoAxesCombined, Settings, Menu, Bell, Search, ChevronDown, LogOut, ShieldCheck, Film
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiUser, apiRequest, clearSession, getStoredUser, LearnerBundle, PlanResponse } from "@/lib/api";
@@ -99,9 +99,14 @@ export function AppShell({ children, admin = false }: { children: React.ReactNod
               <Settings size={18} />Settings
             </Link>
             {showAdmin && (
-              <Link className={`nav-link ${pathname.startsWith("/admin") ? "active" : ""}`} href="/admin">
-                <ShieldCheck size={18} />Admin panel
-              </Link>
+              <>
+                <Link className={`nav-link ${pathname === "/admin" ? "active" : ""}`} href="/admin">
+                  <ShieldCheck size={18} />Admin panel
+                </Link>
+                <Link className={`nav-link ${pathname.startsWith("/admin/video-studio") ? "active" : ""}`} href="/admin/video-studio">
+                  <Film size={18} />Video Studio <em>AI</em>
+                </Link>
+              </>
             )}
           </div>
         </nav>
@@ -158,6 +163,7 @@ function getTitle(path: string) {
     "/settings": "Settings",
     "/admin": "Admin",
   };
+  if (path.startsWith("/admin/video-studio")) return "AI Video Studio";
   if (path.startsWith("/learn/")) return "Hands-on Byte";
   return map[path] || "Learn";
 }

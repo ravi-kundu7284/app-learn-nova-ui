@@ -5,7 +5,7 @@ import {
   BrainCircuit, Sparkles, Send, RefreshCw, Lightbulb, BookOpen, Code2,
   MessageCircle, RotateCcw, History, Plus, LoaderCircle
 } from "lucide-react";
-import { AIQuota, apiRequest } from "@/lib/api";
+import { AIQuota, apiRequest, UserAIUsageSummary } from "@/lib/api";
 
 type ChatMessage = { id?: string; role: "user" | "assistant"; content: string };
 type Conversation = { id: string; title: string; updated_at: string };
@@ -30,6 +30,7 @@ export default function AITutor() {
   const [error, setError] = useState("");
   const [profileSummary, setProfileSummary] = useState("Your saved learning preferences");
   const [quota, setQuota] = useState<AIQuota | null>(null);
+  const [usageSummary, setUsageSummary] = useState<UserAIUsageSummary | null>(null);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -44,6 +45,7 @@ export default function AITutor() {
 
   const refreshQuota = useCallback(() => {
     apiRequest<AIQuota>("/ai/quota").then(setQuota).catch(() => {});
+    apiRequest<UserAIUsageSummary>("/ai/usage?days=30").then(setUsageSummary).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -142,7 +144,7 @@ export default function AITutor() {
         </section>
         <aside className="tutor-side">
           <div className="side-widget"><div className="widget-title"><div><Sparkles size={16}/> <b>How should I explain?</b></div><span>ADAPT YOUR SESSION</span></div><p>Choose an approach. You can switch any time.</p><div className="mode-list">{modes.map(item=>{const Icon=item.icon;return <button className={mode===item.value?"mode-active":""} key={item.value} onClick={()=>setMode(item.value)}><span className="mode-icon"><Icon size={17}/></span><span><b>{item.name}</b><small>{item.desc}</small></span>{mode===item.value&&<i>✓</i>}</button>;})}</div></div>
-          <div className="side-widget context-widget"><div className="widget-title"><BookOpen size={16}/><b>Your learning context</b></div><p>Personalized using your saved learner profile.</p><div className="context-line"><span>Profile</span><b>{profileSummary}</b></div><div className="context-line"><span>Teaching style</span><b>{modes.find(item=>item.value===mode)?.name}</b></div>{quota && <div className="context-line"><span>Daily AI turns ({quota.plan})</span><b>{quota.tutor_turns_used} / {quota.tutor_turns_limit}</b></div>}</div>
+          <div className="side-widget context-widget"><div className="widget-title"><BookOpen size={16}/><b>Your learning context</b></div><p>Personalized using your saved learner profile.</p><div className="context-line"><span>Profile</span><b>{profileSummary}</b></div><div className="context-line"><span>Teaching style</span><b>{modes.find(item=>item.value===mode)?.name}</b></div>{quota && <div className="context-line"><span>Daily AI turns ({quota.plan})</span><b>{quota.tutor_turns_used} / {quota.tutor_turns_limit}</b></div>}{usageSummary && <div className="context-line"><span>30d AI usage</span><b>{usageSummary.total_tokens.toLocaleString()} tok · {usageSummary.total_requests} req</b></div>}</div>
           <div className="side-widget history-widget"><div className="widget-title"><History size={16}/><b>Recent conversations</b><button onClick={newConversation}><Plus size={15}/></button></div>{loadingHistory ? <p>Loading history…</p> : conversations.length===0 ? <p>Your conversations will appear here.</p> : <div className="history-list">{conversations.map(item=><button key={item.id} className={conversationId===item.id?"history-active":""} onClick={()=>void openConversation(item.id)}>{item.title}</button>)}</div>}</div>
           <div className="tutor-tip"><Lightbulb size={18}/><div><b>Learning tip</b><p>If something doesn&apos;t click, ask me to explain it another way. That&apos;s how we find what works for you.</p></div></div>
         </aside>

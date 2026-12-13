@@ -74,3 +74,20 @@
 .case-pill.pass { background:#e4f7ee; color:#267e5c; }
 .case-pill.fail { background:#fff0ec; color:#a44432; }
 @media(max-width:900px) { .dsa-studio-grid { grid-template-columns:1fr; } .onboarding-two-col { grid-template-columns:1fr; } }
+
+/* AI Video Studio & Learner Video Player */
+.studio-tab { display:inline-flex; align-items:center; gap:6px; text-decoration:none; border:1px solid #e9edf3; background:#fff; color:#7f899c; border-radius:20px; padding:7px 12px; font-size:10px; font-weight:600; }
+.studio-tab.selected { background:#eef0ff; border-color:#cfd5fa; color:#5869dc; font-weight:800; }
+.studio-workbench-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; align-items:start; }
+.studio-side-column { display:grid; gap:14px; }
+.studio-sections-list { display:grid; gap:10px; }
+.studio-section-field { display:grid; gap:5px; font-size:10px; font-weight:700; color:#4b5772; }
+.studio-section-field textarea { width:100%; border:1px solid #e4e8f1; border-radius:8px; padding:9px 11px; font-size:11px; line-height:1.5; outline:none; resize:vertical; }
+.studio-job-buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.lesson-video-player-box { background:#f8f9fd; border:1px solid #e5e9f4; border-radius:14px; padding:14px; margin-bottom:20px; display:grid; gap:10px; }
+.video-player-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.selected-chip { background:#5367e8!important; color:#fff!important; border-color:#5367e8!important; }
+.video-chapters { display:flex; flex-wrap:wrap; gap:6px; }
+.chapter-pill { border:1px solid #e4e8f3; background:#fff; border-radius:8px; padding:6px 10px; font-size:10px; color:#4b5772; display:inline-flex; gap:6px; align-items:center; }
+.chapter-pill b { color:#5367e8; }
+@media(max-width:960px) { .studio-workbench-grid { grid-template-columns:1fr; } .studio-job-buttons { grid-template-columns:1fr; } }

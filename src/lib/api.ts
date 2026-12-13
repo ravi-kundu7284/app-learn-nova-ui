@@ -225,6 +225,82 @@ export type AdminOverview = {
   ai_turns_today: number;
 };
 
+export type AdminAIConfig = {
+  provider: "openai" | "openrouter" | "groq" | "custom" | string;
+  base_url: string;
+  model: string;
+  is_active: boolean;
+  configured: boolean;
+  source: "admin_db" | "env" | "unconfigured";
+  masked_api_key: string;
+  has_db_key: boolean;
+  updated_at: string | null;
+};
+
+export type AdminAIConfigTestResponse = {
+  ok: boolean;
+  provider: string;
+  model: string;
+  latency_ms: number;
+  reply_preview: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+};
+
+export type AIOperationUsageItem = {
+  operation: string;
+  requests_count: number;
+  total_tokens: number;
+  estimated_cost_usd: number;
+  estimated_cost_inr: number;
+};
+
+export type AdminUserAIUsageItem = {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  plan: string;
+  requests_count: number;
+  tutor_turns: number;
+  generations_count: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated_cost_usd: number;
+  estimated_cost_inr: number;
+  last_active_at: string | null;
+};
+
+export type AdminAIUsageReport = {
+  days: number;
+  total_users: number;
+  active_ai_users: number;
+  total_requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  total_cost_usd: number;
+  total_cost_inr: number;
+  by_operation: AIOperationUsageItem[];
+  users: AdminUserAIUsageItem[];
+};
+
+export type UserAIUsageSummary = {
+  days: number;
+  quota: AIQuota;
+  total_requests: number;
+  period_tutor_turns: number;
+  period_generations: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated_cost_usd: number;
+  estimated_cost_inr: number;
+  by_operation: AIOperationUsageItem[];
+};
+
 export type VideoTeacherProfile = {
   id: string;
   name: string;

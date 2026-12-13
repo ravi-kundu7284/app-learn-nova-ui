@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, PlayCircle, Sparkles, ChevronRight, BookOpen, Lightbulb, Subtitles, Film } from "lucide-react";
-import { apiRequest, LessonDetail, LessonVideosResponse } from "@/lib/api";
+import { apiRequest, LessonDetail, LessonVideosResponse, resolveApiMediaUrl } from "@/lib/api";
 
 export default function LessonWorkspace() {
   const params = useParams<{ lessonId: string }>();
@@ -144,8 +144,8 @@ export default function LessonWorkspace() {
               <video
                 ref={videoRef}
                 controls
-                poster={activeVideo.thumbnail_url || undefined}
-                src={activeVideo.video_url}
+                poster={resolveApiMediaUrl(activeVideo.thumbnail_url) || undefined}
+                src={resolveApiMediaUrl(activeVideo.video_url)}
                 onLoadedMetadata={() => {
                   if (videoRef.current && videos?.last_position_seconds) {
                     videoRef.current.currentTime = videos.last_position_seconds;

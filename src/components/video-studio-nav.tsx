@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Film, PlusCircle, Cpu, Users, Sliders, IndianRupee } from "lucide-react";
+import { Film, PlusCircle, Cpu, Users, Sliders, IndianRupee, Link2 } from "lucide-react";
 
 const tabs = [
   { href: "/admin/video-studio", label: "Overview", icon: Film },
+  { href: "/admin/video-studio/studio-sync", label: "Studio Sync (S2S)", icon: Link2 },
   { href: "/admin/video-studio/create", label: "Create Lesson", icon: PlusCircle },
   { href: "/admin/video-studio/jobs", label: "Render Jobs", icon: Cpu },
   { href: "/admin/video-studio/teachers", label: "Teachers & Voices", icon: Users },

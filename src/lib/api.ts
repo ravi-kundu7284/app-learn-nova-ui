@@ -550,3 +550,46 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, aut
   }
   return body as T;
 }
+
+export function resolveApiMediaUrl(rawUrl: string | null | undefined): string {
+  if (!rawUrl) return "";
+  if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) return rawUrl;
+  const origin = API_BASE.replace(/\/api\/v1$/, "");
+  return rawUrl.startsWith("/") ? `${origin}${rawUrl}` : `${API_BASE}/${rawUrl}`;
+}
+
+export type StudioIntegrationStatus = {
+  studio_api_base_url: string;
+  studio_ui_base_url: string;
+  s2s_configured: boolean;
+  webhook_configured: boolean;
+  linked_lessons_count: number;
+};
+
+export type StudioLessonLinkItem = {
+  id: string;
+  lesson_id: string;
+  lesson_slug: string;
+  lesson_title: string;
+  track_id: string | null;
+  module_id: string | null;
+  studio_tenant_id: string;
+  studio_project_id: string;
+  studio_project_title: string;
+  active_release_id: string;
+  active_release_tag: string;
+  sync_status: string;
+  studio_project_url: string;
+  releases: Array<{
+    id: string;
+    studio_release_id: string;
+    version_number: number;
+    release_tag: string;
+    language: string;
+    duration_seconds: number;
+    resolution: string;
+    is_published: boolean;
+    is_current: boolean;
+    manifest_sha256: string;
+  }>;
+};

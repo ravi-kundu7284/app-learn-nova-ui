@@ -12,14 +12,22 @@ pool:
   vmImage: 'ubuntu-latest'
 
 variables:
-  nodeVersion: '20.x'
-  imageRepository: 'learnova-ui'
-  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
-  tag: '$(Build.BuildId)'
-  NEXT_PUBLIC_API_BASE_URL: 'http://localhost:8000/api/v1'
-  # Configure in Azure DevOps Variable Group "learnova-shared":
+  - group: APP_NOVA_UI
+  - group: Docker_Credentials
+  - name: nodeVersion
+    value: '20.x'
+  - name: imageRepository
+    value: 'learnova-ui'
+  - name: dockerfilePath
+    value: '$(Build.SourcesDirectory)/Dockerfile'
+  - name: tag
+    value: '$(Build.BuildId)'
+  # Variable Group "APP_NOVA_UI":
+  # - NEXT_PUBLIC_API_BASE_URL (e.g. https://api.learnova.in/api/v1)
+  #
+  # Variable Group "Docker_Credentials" (shared across service & UI):
   # - acrServiceConnection: Docker Registry (ACR / Docker Hub) service connection name
-  # - NEXT_PUBLIC_API_BASE_URL: deployed API base URL (e.g. https://learnova-api-prod.../api/v1)
+  # - containerRegistry: e.g. learnovaacr.azurecr.io (or Docker Hub namespace)
 
 stages:
   - stage: CI
@@ -50,11 +58,11 @@ stages:
               npm run lint
             displayName: 'Run TypeScript and ESLint checks'
 
-          - script: |
+          - bash: |
+              set -euo pipefail
+              export NEXT_PUBLIC_API_BASE_URL="${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}"
               npm run build
             displayName: 'Verify Next.js production build'
-            env:
-              NEXT_PUBLIC_API_BASE_URL: $(NEXT_PUBLIC_API_BASE_URL)
 
   - stage: BuildAndPushImage
     displayName: 'Build & Push Docker Image to Registry'

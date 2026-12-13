@@ -1,6 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Users, BookOpen, FileCheck2, Sparkles, CheckCircle2, XCircle, RefreshCw } from "lucide-react";
+import { Users, BookOpen, FileCheck2, Sparkles, CheckCircle2, XCircle, RefreshCw, Film } from "lucide-react";
 import { PageHeading } from "@/components/ui";
 import { AdminOverview, apiRequest, ContentDraft } from "@/lib/api";
 
@@ -63,6 +64,7 @@ export default function Admin() {
         eyebrow="CONTENT QUALITY & AI REVIEW PIPELINE"
         title="Admin overview"
         description="Generate trending DSA & branch Bytes with AI, verify test cases automatically, and approve before publishing."
+        action={<Link href="/admin/video-studio" className="btn btn-primary"><Film size={15} /> AI Video Studio</Link>}
       />
 
       {error && <div className="form-error">{error}</div>}

@@ -1,21 +1,25 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, PlayCircle, Sparkles, ChevronRight, BookOpen, Lightbulb } from "lucide-react";
-import { apiRequest, LessonDetail } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, CheckCircle2, PlayCircle, Sparkles, ChevronRight, BookOpen, Lightbulb, Subtitles, Film } from "lucide-react";
+import { apiRequest, LessonDetail, LessonVideosResponse } from "@/lib/api";
 
 export default function LessonWorkspace() {
   const params = useParams<{ lessonId: string }>();
   const slug = params?.lessonId || "understanding-recursion";
 
   const [lesson, setLesson] = useState<LessonDetail | null>(null);
+  const [videos, setVideos] = useState<LessonVideosResponse | null>(null);
+  const [videoLang, setVideoLang] = useState("English");
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
   const [completedTasks, setCompletedTasks] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [openHint, setOpenHint] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState("");
   const [error, setError] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     apiRequest<LessonDetail>(`/lessons/${slug}`)
@@ -23,9 +27,51 @@ export default function LessonWorkspace() {
         setLesson(data);
         setCompletedTasks(data.completed_tasks || []);
         setNotes(data.submission_notes || data.starter_code || "");
+        apiRequest<LessonVideosResponse>(`/videos/lessons/${data.id}`)
+          .then((vData) => {
+            setVideos(vData);
+            const preferred = vData.outputs.find((o) => o.language === vData.last_language) || vData.outputs[0];
+            if (preferred) setVideoLang(preferred.language);
+          })
+          .catch(() => {});
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load Byte workspace."));
   }, [slug]);
+
+  const activeVideo = useMemo(
+    () => videos?.outputs.find((o) => o.language === videoLang) || videos?.outputs[0] || null,
+    [videos, videoLang]
+  );
+
+  const vttBlobUrl = useMemo(() => {
+    if (!activeVideo?.subtitle_vtt) return "";
+    return URL.createObjectURL(new Blob([activeVideo.subtitle_vtt], { type: "text/vtt" }));
+  }, [activeVideo?.subtitle_vtt]);
+
+  useEffect(() => {
+    return () => {
+      if (vttBlobUrl) URL.revokeObjectURL(vttBlobUrl);
+    };
+  }, [vttBlobUrl]);
+
+  function saveVideoPosition(completed = false) {
+    if (!lesson || !videoRef.current) return;
+    const pos = Math.floor(videoRef.current.currentTime || 0);
+    void apiRequest(`/videos/lessons/${lesson.id}/playback`, {
+      method: "POST",
+      body: JSON.stringify({
+        language: videoLang,
+        last_position_seconds: pos,
+        completed,
+      }),
+    }).catch(() => {});
+  }
+
+  function jumpToChapter(seconds: number) {
+    if (!videoRef.current) return;
+    videoRef.current.currentTime = seconds;
+    void videoRef.current.play();
+  }
 
   function toggleTask(id: string) {
     setCompletedTasks((prev) =>
@@ -48,6 +94,7 @@ export default function LessonWorkspace() {
           minutes_spent: lesson.estimated_minutes || 15,
         }),
       });
+      if (markCompleted) saveVideoPosition(true);
       setLesson((prev) => (prev ? { ...prev, status: updated.status } : prev));
       setSavedBanner(updated.status === "completed" ? "Byte completed & logged to your roadmap!" : "Checkpoints saved.");
     } catch (err) {
@@ -68,6 +115,62 @@ export default function LessonWorkspace() {
           <div className="eyebrow">{lesson.branch.toUpperCase()} · {lesson.track_title.toUpperCase()} · {lesson.lesson_type.toUpperCase()}</div>
           <h1>{lesson.title}</h1>
           <p className="lesson-intro">{lesson.summary}</p>
+
+          {activeVideo && (
+            <section className="lesson-video-player-box">
+              <div className="video-player-toolbar">
+                <div className="eyebrow"><Film size={13} /> LEARNOVA AI VIDEO LESSON · {activeVideo.resolution}</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {videos?.outputs.map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      className={`hint-chip ${videoLang === o.language ? "selected-chip" : ""}`}
+                      onClick={() => setVideoLang(o.language)}
+                    >
+                      {o.language}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`hint-chip ${subtitlesEnabled ? "selected-chip" : ""}`}
+                    onClick={() => setSubtitlesEnabled(!subtitlesEnabled)}
+                  >
+                    <Subtitles size={13} /> {subtitlesEnabled ? "Subtitles On" : "Subtitles Off"}
+                  </button>
+                </div>
+              </div>
+
+              <video
+                ref={videoRef}
+                controls
+                poster={activeVideo.thumbnail_url || undefined}
+                src={activeVideo.video_url}
+                onLoadedMetadata={() => {
+                  if (videoRef.current && videos?.last_position_seconds) {
+                    videoRef.current.currentTime = videos.last_position_seconds;
+                  }
+                }}
+                onPause={() => saveVideoPosition(false)}
+                onEnded={() => saveVideoPosition(true)}
+                style={{ width: "100%", borderRadius: 12, background: "#111827", maxHeight: 420 }}
+              >
+                {subtitlesEnabled && vttBlobUrl && (
+                  <track kind="subtitles" src={vttBlobUrl} srcLang="en" label={activeVideo.language} default />
+                )}
+              </video>
+
+              {activeVideo.chapters.length > 0 && (
+                <div className="video-chapters">
+                  {activeVideo.chapters.map((ch) => (
+                    <button key={ch.section_key} type="button" className="chapter-pill" onClick={() => jumpToChapter(ch.start_seconds)}>
+                      <b>{Math.floor(ch.start_seconds / 60)}:{String(ch.start_seconds % 60).padStart(2, "0")}</b> {ch.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="lesson-body">
             <pre className="lesson-md-block">{lesson.content_md}</pre>

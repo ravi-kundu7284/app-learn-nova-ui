@@ -225,6 +225,194 @@ export type AdminOverview = {
   ai_turns_today: number;
 };
 
+export type VideoTeacherProfile = {
+  id: string;
+  name: string;
+  slug: string;
+  persona_description: string;
+  provider: string;
+  external_avatar_id: string;
+  thumbnail_url: string;
+  supported_languages: string[];
+  is_active: boolean;
+  created_at: string;
+};
+
+export type VideoVoiceProfile = {
+  id: string;
+  name: string;
+  language: string;
+  provider: string;
+  external_voice_id: string;
+  locale: string;
+  speaking_rate: string;
+  pitch: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type VideoCatalogOptions = {
+  tracks: { id: string; slug: string; title: string; branch: string }[];
+  modules: { id: string; track_id: string; title: string }[];
+  lessons: { id: string; slug: string; module_id: string; title: string; summary: string }[];
+  teachers: VideoTeacherProfile[];
+  voices: VideoVoiceProfile[];
+};
+
+export type VideoScript = {
+  id: string;
+  project_id: string;
+  version: number;
+  sections_json: Record<string, string>;
+  full_narration_text: string;
+  word_count: number;
+  estimated_duration_seconds: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type VideoLanguageVersion = {
+  id: string;
+  project_id: string;
+  script_id: string;
+  language: string;
+  sections_json: Record<string, string>;
+  translated_narration_text: string;
+  subtitle_srt: string;
+  subtitle_vtt: string;
+  approval_status: string;
+  updated_at: string;
+};
+
+export type VideoAsset = {
+  id: string;
+  project_id: string;
+  language: string | null;
+  asset_type: string;
+  title: string;
+  section_key: string;
+  s3_key: string;
+  duration_seconds: number;
+  created_at: string;
+};
+
+export type VideoJob = {
+  id: string;
+  project_id: string;
+  job_type: string;
+  language: string | null;
+  status: string;
+  progress_pct: number;
+  retry_count: number;
+  max_retries: number;
+  result_json: Record<string, unknown>;
+  logs_text: string;
+  error_message: string;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+};
+
+export type VideoOutput = {
+  id: string;
+  project_id: string;
+  lesson_id: string;
+  version: number;
+  language: string;
+  resolution: string;
+  duration_seconds: number;
+  video_s3_key: string;
+  thumbnail_s3_key: string;
+  subtitle_vtt_s3_key: string;
+  chapters_json: { section_key: string; title: string; start_seconds: number; duration_seconds: number }[];
+  qc_report_json: { passed?: boolean; audio_video_sync?: boolean; subtitles_valid?: boolean; missing_media?: boolean; duration_ok?: boolean; errors?: string[] };
+  is_published: boolean;
+  published_at: string | null;
+  playback_url?: string | null;
+  thumbnail_url?: string | null;
+  subtitle_url?: string | null;
+};
+
+export type VideoReview = {
+  id: string;
+  project_id: string;
+  version: number;
+  reviewer_id: string;
+  decision: string;
+  notes: string;
+  created_at: string;
+};
+
+export type VideoProjectSummary = {
+  id: string;
+  lesson_id: string;
+  track_id: string | null;
+  module_id: string | null;
+  branch: string;
+  topic: string;
+  target_duration_minutes: number;
+  target_languages: string[];
+  teacher_profile_id: string | null;
+  voice_profile_id: string | null;
+  production_plan_json: Record<string, unknown>;
+  status: string;
+  current_version: number;
+  estimated_cost_inr: number;
+  actual_cost_inr: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type VideoProjectDetail = VideoProjectSummary & {
+  scripts: VideoScript[];
+  language_versions: VideoLanguageVersion[];
+  assets: VideoAsset[];
+  jobs: VideoJob[];
+  outputs: VideoOutput[];
+  reviews: VideoReview[];
+};
+
+export type ProviderStatusItem = {
+  category: string;
+  provider: string;
+  configured: boolean;
+  commercial_ready: boolean;
+  pricing_summary: string;
+  free_tier: string;
+  supported_languages: string[];
+  notes: string;
+};
+
+export type VideoUsageSummary = {
+  monthly_budget_inr: number;
+  total_spent_inr: number;
+  remaining_budget_inr: number;
+  total_projects: number;
+  published_videos: number;
+  by_provider: { provider: string; units_consumed: number; cost_usd: number; cost_inr: number }[];
+};
+
+export type LessonVideosResponse = {
+  lesson_id: string;
+  lesson_slug: string;
+  lesson_title: string;
+  outputs: {
+    id: string;
+    language: string;
+    resolution: string;
+    duration_seconds: number;
+    video_url: string;
+    thumbnail_url: string;
+    subtitle_vtt: string;
+    chapters: { section_key: string; title: string; start_seconds: number; duration_seconds: number }[];
+    version: number;
+  }[];
+  last_language: string;
+  last_position_seconds: number;
+  completed: boolean;
+};
+
 const TOKEN_KEY = "learnova_access_token";
 const USER_KEY = "learnova_user";
 

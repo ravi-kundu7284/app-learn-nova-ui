@@ -21,14 +21,19 @@ pool:
   vmImage: 'ubuntu-latest'
 
 variables:
-  imageRepository: 'learnova-ui'
-  # Configure in Azure DevOps Variable Group "learnova-shared":
+  - group: APP_NOVA_UI
+  - group: Docker_Credentials
+  - name: imageRepository
+    value: 'learnova-ui'
+  # Variable Group "APP_NOVA_UI":
   # - azureSubscription: Azure Resource Manager service connection name
-  # - acrServiceConnection: Docker Registry (ACR / Docker Hub) service connection name
-  # - containerRegistry: e.g. learnovaacr.azurecr.io
   # - azureResourceGroup: e.g. rg-learnova
   # - devUiContainerAppName: e.g. learnova-ui-dev
   # - prodUiContainerAppName: e.g. learnova-ui-prod
+  #
+  # Variable Group "Docker_Credentials" (shared across service & UI):
+  # - acrServiceConnection: Docker Registry (ACR / Docker Hub) service connection name
+  # - containerRegistry: e.g. learnovaacr.azurecr.io
 
 stages:
   - stage: DeployDev
